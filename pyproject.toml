@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "skufinder"
+version = "0.1.0"
+description = "Find cost-effective Azure Spot VM sizes across regions."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "skufinder contributors" }]
+dependencies = [
+    "azure-identity>=1.16.0",
+    "azure-mgmt-compute>=30.6.0",
+    "azure-mgmt-resourcegraph>=8.0.0",
+    "httpx>=0.27.0",
+    "rich>=13.7.0",
+    "typer>=0.12.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "respx>=0.21.1",
+]
+
+[project.scripts]
+skufinder = "skufinder.cli:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

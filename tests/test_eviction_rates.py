@@ -1,0 +1,30 @@
+from skufinder.cache import write_cache
+from skufinder.eviction_rates import _normalize_eviction_row, get_eviction_rates
+from skufinder.models import EvictionRate
+
+
+def test_normalize_eviction_row_parses_percent():
+    rate = _normalize_eviction_row({"skuName": "Standard_D4s_v5", "location": "EastUS", "evictionRate": "5-10%"})
+
+    assert rate.sku_name == "standard_d4s_v5"
+    assert rate.region == "eastus"
+    assert rate.eviction_rate_percent == 10.0
+    assert rate.risk_band == "medium"
+
+
+def test_normalize_eviction_row_handles_low_label():
+    rate = _normalize_eviction_row({"skuName": "Standard_D4s_v5", "location": "EastUS", "evictionRate": "Low"})
+
+    assert rate.eviction_rate_percent is None
+    assert rate.risk_band == "low"
+
+
+def test_get_eviction_rates_uses_cache_without_subscription(tmp_path):
+    cache_path = tmp_path / "cache.json"
+    write_cache(cache_path, "eviction_rates", [EvictionRate("standard_d4s_v5", "eastus", 10.0, "medium")])
+
+    rates, metadata = get_eviction_rates(None, cache_path, ttl_seconds=300, refresh_cache=False)
+
+    assert rates[0].sku_name == "standard_d4s_v5"
+    assert not metadata.live
+    assert metadata.cache_age_seconds is not None
