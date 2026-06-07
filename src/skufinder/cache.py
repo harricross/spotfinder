@@ -9,6 +9,11 @@ from typing import Any, Callable, TypeVar
 
 T = TypeVar("T")
 
+# Sentinel TTL used when falling back to cached data after a live fetch fails or no
+# subscription is available. It is effectively infinite (~31 years) so any cached
+# entry is accepted regardless of age; the age is still reported to the caller.
+STALE_OK_TTL_SECONDS = 1_000_000_000
+
 
 def default_cache_path() -> Path:
     return Path.home() / ".cache" / "skufinder" / "cache.json"

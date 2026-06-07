@@ -5,7 +5,7 @@ import json
 from rich.console import Console
 from rich.table import Table
 
-from skufinder.models import SpotResponse
+from skufinder.models import SpotResponse, SpotResult
 
 
 def render_response(response: SpotResponse, output_format: str) -> None:
@@ -37,6 +37,7 @@ def _render_table(response: SpotResponse) -> None:
     table.add_column("Mem GiB", justify="right")
     table.add_column("Temp GiB", justify="right")
     table.add_column("Arch")
+    table.add_column("OS")
     table.add_column("$/hr", justify="right")
     table.add_column("Headroom", justify="right")
     table.add_column("Headroom %", justify="right")
@@ -53,11 +54,20 @@ def _render_table(response: SpotResponse) -> None:
             f"{result.memory_gib:g}",
             f"{result.temp_disk_gib:g}",
             result.architecture or "unknown",
+            result.os_type,
             f"{result.current_price_usd_hour:.5f}",
             f"{result.headroom_usd_hour:.5f}",
             f"{result.headroom_percent:.1f}%",
-            "unknown" if result.eviction_rate_percent is None else f"{result.eviction_rate_percent:g}%",
+            _eviction_display(result),
             result.eviction_risk_band,
             result.eviction_risk_source,
         )
     console.print(table)
+
+
+def _eviction_display(result: SpotResult) -> str:
+    if result.eviction_rate_label is not None:
+        return result.eviction_rate_label
+    if result.eviction_rate_percent is None:
+        return "unknown"
+    return f"{result.eviction_rate_percent:g}%"

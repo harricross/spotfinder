@@ -38,6 +38,18 @@ skufinder spot \
 
 `--top` returns that many rows per region group. The default is top 5 in EMEA, top 5 in North America, and top 5 in the rest of world.
 
+## Operating system pricing
+
+Spot prices are reported for **Linux by default**. Azure publishes separate Linux and Windows Spot meters for the same VM size, so the tool selects the cheapest meter that matches the requested OS, making the chosen price both OS-correct and independent of API page order.
+
+Use `--windows` to price Windows Spot VMs instead:
+
+```bash
+skufinder spot --min-vcpus 4 --min-memory-gib 16 --max-price-usd-hour 0.40 --windows
+```
+
+The selected OS is shown in the `OS` column (table output) and the `os_type` field (JSON output).
+
 ```bash
 skufinder spot --min-vcpus 4 --min-memory-gib 16 --max-price-usd-hour 0.20 --output json
 ```

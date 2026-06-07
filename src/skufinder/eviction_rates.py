@@ -9,7 +9,7 @@ from azure.identity import DefaultAzureCredential
 from azure.mgmt.resourcegraph import ResourceGraphClient
 from azure.mgmt.resourcegraph.models import QueryRequest
 
-from skufinder.cache import hydrate, read_cache, write_cache
+from skufinder.cache import STALE_OK_TTL_SECONDS, hydrate, read_cache, write_cache
 from skufinder.models import EvictionRate, ProviderMetadata
 
 
@@ -40,7 +40,7 @@ def get_eviction_rates(
             )
 
     if subscription_id is None:
-        cached, age = read_cache(cache_path, EVICTION_CACHE_KEY, 1_000_000_000)
+        cached, age = read_cache(cache_path, EVICTION_CACHE_KEY, STALE_OK_TTL_SECONDS)
         if cached is not None:
             rates = hydrate(cached, EvictionRate)
             return rates, ProviderMetadata(
@@ -62,7 +62,7 @@ def get_eviction_rates(
         write_cache(cache_path, EVICTION_CACHE_KEY, rates)
         return rates, ProviderMetadata("azure_resource_graph_eviction", live=True, item_count=len(rates))
     except AzureError as exc:
-        cached, age = read_cache(cache_path, EVICTION_CACHE_KEY, max(ttl_seconds, 1_000_000_000))
+        cached, age = read_cache(cache_path, EVICTION_CACHE_KEY, max(ttl_seconds, STALE_OK_TTL_SECONDS))
         if cached is not None:
             rates = hydrate(cached, EvictionRate)
             return rates, ProviderMetadata(
@@ -83,7 +83,28 @@ def _normalize_eviction_row(row: dict[str, Any]) -> EvictionRate:
         region=str(row.get("location", "")).lower(),
         eviction_rate_percent=percent,
         risk_band=_risk_band(raw_rate, percent),
+        eviction_rate_label=_rate_label(raw_rate),
     )
+
+
+def _rate_label(raw_rate: str) -> str | None:
+    """Return a display label that preserves the full Azure band.
+
+    ``eviction_rate_percent`` only carries the band's upper bound, so ``15-20`` and
+    ``20+`` would both render as ``20``. Keeping the original band text lets callers
+    tell "up to 20%" apart from "20%+".
+    """
+    cleaned = raw_rate.strip()
+    if not cleaned:
+        return None
+    numbers = re.findall(r"\d+(?:\.\d+)?", cleaned)
+    if not numbers:
+        return cleaned
+    if "+" in cleaned or ">" in cleaned:
+        return f"{numbers[0]}%+"
+    if len(numbers) >= 2:
+        return f"{numbers[0]}-{numbers[1]}%"
+    return f"{numbers[0]}%"
 
 
 def _parse_percent(raw_rate: str) -> float | None:
@@ -103,8 +124,11 @@ def _risk_band(raw_rate: str, percent: float | None) -> str:
         return "high"
     if percent is None:
         return "unknown"
-    if percent < 5:
+    # ``percent`` is the upper bound of the Azure eviction band (see ``_parse_percent``),
+    # so the safest band ``0-5%`` reports 5. Use ``<=`` here so that band maps to ``low``;
+    # otherwise real Azure numeric data can never produce a ``low`` risk band.
+    if percent <= 5:
         return "low"
-    if percent < 20:
+    if percent <= 15:
         return "medium"
     return "high"

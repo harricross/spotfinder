@@ -64,17 +64,18 @@ def find_matches(
     prices: list[SpotPrice],
     eviction_rates: list[EvictionRate],
 ) -> list[SpotResult]:
-    prices_by_key = {(price.sku_name.lower(), price.region.lower()): price for price in prices if price.currency.upper() == "USD"}
+    prices_by_key = _cheapest_prices_by_key(query, prices)
     eviction_by_key = {(rate.sku_name.lower(), rate.region.lower()): rate for rate in eviction_rates}
     results: list[SpotResult] = []
 
     for sku in skus:
         if not _sku_matches(query, sku):
             continue
-        price = prices_by_key.get((sku.name.lower(), sku.region.lower()))
+        key = (sku.name.lower(), sku.region.lower())
+        price = prices_by_key.get(key)
         if price is None or price.usd_per_hour <= 0 or price.usd_per_hour > query.max_price_usd_hour:
             continue
-        eviction = eviction_by_key.get((sku.name.lower(), sku.region.lower()))
+        eviction = eviction_by_key.get(key)
         risk_band = eviction.risk_band if eviction else heuristic_eviction_risk(sku)
         risk_source = "azure_resource_graph" if eviction else "heuristic"
         headroom = round(query.max_price_usd_hour - price.usd_per_hour, 6)
@@ -88,17 +89,40 @@ def find_matches(
                 memory_gib=sku.memory_gib,
                 temp_disk_gib=sku.temp_disk_gib,
                 architecture=sku.architecture,
+                os_type=price.os_type,
                 current_price_usd_hour=price.usd_per_hour,
                 max_price_usd_hour=query.max_price_usd_hour,
                 headroom_usd_hour=headroom,
                 headroom_percent=headroom_percent,
                 eviction_rate_percent=eviction.eviction_rate_percent if eviction else None,
+                eviction_rate_label=eviction.eviction_rate_label if eviction else None,
                 eviction_risk_band=risk_band,
                 eviction_risk_source=risk_source,
             )
         )
 
     return _top_by_region_group(results, query.top)
+
+
+def _cheapest_prices_by_key(query: SpotQuery, prices: list[SpotPrice]) -> dict[tuple[str, str], SpotPrice]:
+    """Index prices by (sku, region), keeping the cheapest entry for the requested OS.
+
+    Azure Retail Prices returns separate Linux and Windows Spot meters for the same
+    ARM SKU and region. Filtering by OS first, then keeping the minimum price, makes
+    the selected price both OS-correct and deterministic regardless of API page order.
+    """
+    wanted_os = query.os_type.value
+    cheapest: dict[tuple[str, str], SpotPrice] = {}
+    for price in prices:
+        if price.currency.upper() != "USD":
+            continue
+        if price.os_type != wanted_os:
+            continue
+        key = (price.sku_name.lower(), price.region.lower())
+        current = cheapest.get(key)
+        if current is None or price.usd_per_hour < current.usd_per_hour:
+            cheapest[key] = price
+    return cheapest
 
 
 def _sku_matches(query: SpotQuery, sku: VmSku) -> bool:

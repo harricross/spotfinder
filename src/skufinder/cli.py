@@ -12,7 +12,7 @@ from skufinder.azure_skus import get_vm_skus
 from skufinder.cache import default_cache_path
 from skufinder.eviction_rates import get_eviction_rates
 from skufinder.matcher import find_matches
-from skufinder.models import Architecture, OutputFormat, SpotQuery, SpotResponse
+from skufinder.models import Architecture, OsType, OutputFormat, SpotQuery, SpotResponse
 from skufinder.output import render_response
 from skufinder.prices import get_spot_prices
 from skufinder.subscription import resolve_subscription_id
@@ -34,6 +34,7 @@ def spot(
     max_price_usd_hour: Annotated[float, typer.Option(min=0.000001, help="Maximum Spot price in USD/hour.")],
     min_temp_disk_gib: Annotated[float | None, typer.Option(min=0.0, help="Minimum temporary disk in GiB.")] = None,
     architecture: Annotated[Architecture | None, typer.Option(help="CPU architecture filter.")] = None,
+    windows: Annotated[bool, typer.Option(help="Price Windows Spot VMs instead of the default Linux.")] = False,
     subscription_id: Annotated[str | None, typer.Option(help="Azure subscription ID. Defaults to Azure CLI account.")] = None,
     output: Annotated[OutputFormat, typer.Option(help="Output format.")] = OutputFormat.TABLE,
     top: Annotated[int, typer.Option(min=1, help="Maximum rows to return per region group.")] = 5,
@@ -54,6 +55,7 @@ def spot(
         architecture=architecture,
         include_unavailable=include_unavailable,
         top=top,
+        os_type=OsType.WINDOWS if windows else OsType.LINUX,
     )
     warnings: list[str] = []
     metadata = []
