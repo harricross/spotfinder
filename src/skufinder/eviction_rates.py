@@ -103,8 +103,11 @@ def _risk_band(raw_rate: str, percent: float | None) -> str:
         return "high"
     if percent is None:
         return "unknown"
-    if percent < 5:
+    # ``percent`` is the upper bound of the Azure eviction band (see ``_parse_percent``),
+    # so the safest band ``0-5%`` reports 5. Use ``<=`` here so that band maps to ``low``;
+    # otherwise real Azure numeric data can never produce a ``low`` risk band.
+    if percent <= 5:
         return "low"
-    if percent < 20:
+    if percent <= 15:
         return "medium"
     return "high"
