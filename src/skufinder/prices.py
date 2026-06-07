@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 import httpx
 
-from skufinder.cache import hydrate, read_cache, write_cache
+from skufinder.cache import STALE_OK_TTL_SECONDS, hydrate, read_cache, write_cache
 from skufinder.models import ProviderMetadata, SpotPrice
 
 
@@ -31,7 +31,10 @@ def get_spot_prices(
                 item_count=len(prices),
             )
 
-    filter_query = "serviceName eq 'Virtual Machines' and priceType eq 'Consumption' and contains(skuName, 'Spot')"
+    filter_query = (
+        "serviceName eq 'Virtual Machines' and priceType eq 'Consumption' "
+        "and currencyCode eq 'USD' and contains(skuName, 'Spot')"
+    )
     url = f"{PRICES_URL}?$filter={quote(filter_query)}"
     prices: list[SpotPrice] = []
     try:
@@ -43,7 +46,7 @@ def get_spot_prices(
                 prices.extend(_normalize_price(item) for item in payload.get("Items", []) if _is_spot_price(item))
                 url = payload.get("NextPageLink")
     except httpx.HTTPError as exc:
-        cached, age = read_cache(cache_path, PRICE_CACHE_KEY, 1_000_000_000)
+        cached, age = read_cache(cache_path, PRICE_CACHE_KEY, STALE_OK_TTL_SECONDS)
         if cached is not None:
             prices = _positive_prices(hydrate(cached, SpotPrice))
             return prices, ProviderMetadata(
@@ -73,7 +76,13 @@ def _normalize_price(item: dict[str, Any]) -> SpotPrice:
         currency=str(item.get("currencyCode") or "USD"),
         meter_name=item.get("meterName"),
         product_name=item.get("productName"),
+        os_type=_os_type(item),
     )
+
+
+def _os_type(item: dict[str, Any]) -> str:
+    text = " ".join(str(item.get(field, "")) for field in ("productName", "meterName", "skuName")).lower()
+    return "windows" if "windows" in text else "linux"
 
 
 def _positive_prices(prices: list[SpotPrice]) -> list[SpotPrice]:

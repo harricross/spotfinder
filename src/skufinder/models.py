@@ -15,6 +15,11 @@ class OutputFormat(str, Enum):
     JSON = "json"
 
 
+class OsType(str, Enum):
+    LINUX = "linux"
+    WINDOWS = "windows"
+
+
 @dataclass(frozen=True)
 class SpotQuery:
     min_vcpus: int
@@ -24,6 +29,7 @@ class SpotQuery:
     architecture: Architecture | None = None
     include_unavailable: bool = False
     top: int = 5
+    os_type: OsType = OsType.LINUX
 
 
 @dataclass(frozen=True)
@@ -45,6 +51,7 @@ class SpotPrice:
     currency: str = "USD"
     meter_name: str | None = None
     product_name: str | None = None
+    os_type: str = "linux"
 
 
 @dataclass(frozen=True)
@@ -53,6 +60,7 @@ class EvictionRate:
     region: str
     eviction_rate_percent: float | None
     risk_band: str
+    eviction_rate_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,11 +72,13 @@ class SpotResult:
     memory_gib: float
     temp_disk_gib: float
     architecture: str | None
+    os_type: str
     current_price_usd_hour: float
     max_price_usd_hour: float
     headroom_usd_hour: float
     headroom_percent: float
     eviction_rate_percent: float | None
+    eviction_rate_label: str | None
     eviction_risk_band: str
     eviction_risk_source: str
 

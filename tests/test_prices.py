@@ -1,6 +1,6 @@
 from skufinder.cache import write_cache
 from skufinder.models import SpotPrice
-from skufinder.prices import _is_spot_price, _normalize_price, _positive_prices, get_spot_prices
+from skufinder.prices import _is_spot_price, _normalize_price, _os_type, _positive_prices, get_spot_prices
 
 
 def test_normalize_spot_price():
@@ -19,6 +19,23 @@ def test_normalize_spot_price():
     assert price.sku_name == "standard_d4s_v5"
     assert price.region == "eastus"
     assert price.usd_per_hour == 0.123
+    assert price.os_type == "linux"
+
+
+def test_normalize_price_detects_windows():
+    item = {
+        "armSkuName": "Standard_D4s_v5",
+        "armRegionName": "EastUS",
+        "unitPrice": 0.45,
+        "productName": "Virtual Machines DSv5 Series Windows",
+        "skuName": "D4s v5 Spot",
+    }
+
+    assert _normalize_price(item).os_type == "windows"
+
+
+def test_os_type_defaults_to_linux():
+    assert _os_type({"productName": "Virtual Machines DSv5 Series", "meterName": "D4s v5 Spot"}) == "linux"
 
 
 def test_get_spot_prices_uses_cache(tmp_path):

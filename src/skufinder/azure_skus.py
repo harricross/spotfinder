@@ -7,7 +7,7 @@ from azure.core.exceptions import AzureError
 from azure.identity import DefaultAzureCredential
 from azure.mgmt.compute import ComputeManagementClient
 
-from skufinder.cache import hydrate, read_cache, write_cache
+from skufinder.cache import STALE_OK_TTL_SECONDS, hydrate, read_cache, write_cache
 from skufinder.models import ProviderMetadata, VmSku
 
 
@@ -27,7 +27,7 @@ def get_vm_skus(
             return skus, ProviderMetadata("azure_compute_skus", live=False, cache_age_seconds=age, item_count=len(skus))
 
     if subscription_id is None:
-        cached, age = read_cache(cache_path, SKU_CACHE_KEY, 1_000_000_000)
+        cached, age = read_cache(cache_path, SKU_CACHE_KEY, STALE_OK_TTL_SECONDS)
         if cached is not None:
             skus = hydrate(cached, VmSku)
             return skus, ProviderMetadata(
@@ -46,7 +46,7 @@ def get_vm_skus(
         write_cache(cache_path, SKU_CACHE_KEY, skus)
         return skus, ProviderMetadata("azure_compute_skus", live=True, item_count=len(skus))
     except AzureError as exc:
-        cached, age = read_cache(cache_path, SKU_CACHE_KEY, max(ttl_seconds, 1_000_000_000))
+        cached, age = read_cache(cache_path, SKU_CACHE_KEY, max(ttl_seconds, STALE_OK_TTL_SECONDS))
         if cached is not None:
             skus = hydrate(cached, VmSku)
             return skus, ProviderMetadata(

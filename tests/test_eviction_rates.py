@@ -25,6 +25,16 @@ def test_normalize_eviction_row_bands_cover_full_azure_range():
         assert rate.risk_band == risk, band
 
 
+def test_normalize_eviction_row_preserves_band_label():
+    upper = _normalize_eviction_row({"skuName": "x", "location": "eastus", "evictionRate": "15-20"})
+    plus = _normalize_eviction_row({"skuName": "x", "location": "eastus", "evictionRate": "20+"})
+
+    assert upper.eviction_rate_label == "15-20%"
+    assert plus.eviction_rate_label == "20%+"
+    # Both share the same numeric upper bound, so only the label distinguishes them.
+    assert upper.eviction_rate_percent == plus.eviction_rate_percent == 20.0
+
+
 def test_normalize_eviction_row_handles_low_label():
     rate = _normalize_eviction_row({"skuName": "Standard_D4s_v5", "location": "EastUS", "evictionRate": "Low"})
 

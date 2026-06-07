@@ -1,5 +1,46 @@
 from skufinder.matcher import find_matches, heuristic_eviction_risk, region_group
-from skufinder.models import Architecture, EvictionRate, SpotPrice, SpotQuery, VmSku
+from skufinder.models import Architecture, EvictionRate, OsType, SpotPrice, SpotQuery, VmSku
+
+
+def test_find_matches_defaults_to_linux_and_picks_cheapest():
+    query = SpotQuery(min_vcpus=1, min_memory_gib=1, max_price_usd_hour=10)
+    skus = [VmSku("standard_d4s_v5", "eastus", 4, 16, 75, "x64")]
+    prices = [
+        SpotPrice("standard_d4s_v5", "eastus", 0.40, os_type="windows"),
+        SpotPrice("standard_d4s_v5", "eastus", 0.20, os_type="linux"),
+        SpotPrice("standard_d4s_v5", "eastus", 0.10, os_type="linux"),
+    ]
+
+    results = find_matches(query, skus, prices, [])
+
+    assert len(results) == 1
+    assert results[0].os_type == "linux"
+    assert results[0].current_price_usd_hour == 0.10
+
+
+def test_find_matches_windows_uses_windows_price():
+    query = SpotQuery(min_vcpus=1, min_memory_gib=1, max_price_usd_hour=10, os_type=OsType.WINDOWS)
+    skus = [VmSku("standard_d4s_v5", "eastus", 4, 16, 75, "x64")]
+    prices = [
+        SpotPrice("standard_d4s_v5", "eastus", 0.40, os_type="windows"),
+        SpotPrice("standard_d4s_v5", "eastus", 0.10, os_type="linux"),
+    ]
+
+    results = find_matches(query, skus, prices, [])
+
+    assert results[0].os_type == "windows"
+    assert results[0].current_price_usd_hour == 0.40
+
+
+def test_find_matches_carries_eviction_label():
+    query = SpotQuery(min_vcpus=1, min_memory_gib=1, max_price_usd_hour=10)
+    skus = [VmSku("standard_d4s_v5", "eastus", 4, 16, 75, "x64")]
+    prices = [SpotPrice("standard_d4s_v5", "eastus", 0.10)]
+    eviction = [EvictionRate("standard_d4s_v5", "eastus", 20.0, "high", eviction_rate_label="20%+")]
+
+    results = find_matches(query, skus, prices, eviction)
+
+    assert results[0].eviction_rate_label == "20%+"
 
 
 def test_find_matches_filters_sorts_and_adds_headroom():
